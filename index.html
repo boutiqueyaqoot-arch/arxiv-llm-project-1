@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>arXivLLM - Research Paper Intelligence Workspace</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF.js for client-side PDF parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <!-- Marked.js for perfect Markdown rendering in chat -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- KaTeX for gorgeous LaTeX formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .serif-font {
+            font-family: 'Lora', serif;
+        }
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(241, 245, 249, 1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(203, 213, 225, 1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 1);
+        }
+
+        /* Reader Theme styles */
+        .theme-light {
+            --bg-reader: #ffffff;
+            --text-reader: #1e293b;
+            --border-reader: #e2e8f0;
+        }
+        .theme-sepia {
+            --bg-reader: #fbf0e3;
+            --text-reader: #433422;
+            --border-reader: #ebdcb9;
+        }
+        .theme-dark {
+            --bg-reader: #13151a;
+            --text-reader: #e2e8f0;
+            --border-reader: #2d3139;
+        }
+
+        #viewerPaperContainer {
+            background-color: var(--bg-reader);
+            color: var(--text-reader);
+            border-color: var(--border-reader);
+        }
+
+        /* Inline chat Markdown formatting styles */
+        .chat-markdown-content h1, .chat-markdown-content h2, .chat-markdown-content h3 {
+            font-weight: 700;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            color: #0f172a;
+        }
+        .chat-markdown-content p {
+            margin-bottom: 0.75rem;
+            line-height: 1.6;
+        }
+        .chat-markdown-content ul, .chat-markdown-content ol {
+            padding-left: 1.25rem;
+            margin-bottom: 0.75rem;
+            list-style-type: disc;
+        }
+        .chat-markdown-content li {
+            margin-bottom: 0.25rem;
+        }
+        .chat-markdown-content code {
+            font-family: 'JetBrains Mono', monospace;
+            background: #f1f5f9;
+            padding: 0.125rem 0.25rem;
+            border-radius: 0.25rem;
+            font-size: 0.85em;
+        }
+        .chat-markdown-content pre {
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 0.75rem 0;
+        }
+        .chat-markdown-content pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden theme-light">
+
+    <!-- TOP CONTROL HEADER BAR -->
+    <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between z-10 shrink-0 shadow-xs">
+        <div class="flex items-center space-x-3">
+            <div class="bg-red-700 text-white font-extrabold px-3 py-1.5 rounded-lg text-sm tracking-wider flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>arXiv<span class="text-red-200">LLM</span></span>
+            </div>
+            <span class="text-xs text-slate-400 font-medium">Research Workspace v2.5</span>
+        </div>
+
+        <!-- API Key and Verification Bar -->
+        <div class="flex items-center space-x-4">
+            <div class="relative flex items-center">
+                <span class="text-xs font-semibold text-slate-500 mr-2 uppercase tracking-wider">Gemini API Key:</span>
+                <div class="relative">
+                    <input type="password" id="apiKeyInput" placeholder="Using default key..." 
+                           class="w-64 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-red-600 bg-slate-50 focus:bg-white transition-all pr-8" />
+                    <!-- Status Indicator Light inside input -->
+                    <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
+                        <span id="apiStatusIndicator" class="w-2.5 h-2.5 rounded-full bg-slate-300 transition-colors duration-300 animate-pulse" title="API Status: Disconnected"></span>
+                    </div>
+                </div>
+            </div>
+            <button id="saveKeyBtn" class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5 shadow-xs">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Key
+            </button>
+            <button id="demoBtn" class="border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i> Load Sample Paper
+            </button>
+        </div>
+    </header>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toastContainer" class="fixed top-16 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MAIN BODY CONTAINER -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- LEFT SIDEBAR: Source Explorer & Actions -->
+        <aside class="w-80 bg-white border-r border-slate-200 flex flex-col shrink-0">
+            <!-- Header -->
+            <div class="p-4 border-b border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <i data-lucide="database" class="w-4 h-4 text-slate-400"></i> Sources Explorer (<span id="sourceCount">0</span>)
+                    </h2>
+                    <button id="clearAllBtn" class="text-xs text-slate-400 hover:text-red-600 transition-all font-medium">Remove All</button>
+                </div>
+                
+                <!-- Upload Dropzone -->
+                <label id="dropzone" class="border-2 border-dashed border-slate-200 hover:border-red-400 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-slate-50/50 hover:bg-red-50/5 transition-all group">
+                    <input type="file" id="fileUploadInput" class="hidden" multiple accept=".pdf,.txt" />
+                    <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400 group-hover:text-red-500 transition-colors mb-2"></i>
+                    <span class="text-xs font-bold text-slate-600">Drop research papers here</span>
+                    <span class="text-[10px] text-slate-400 mt-1">PDF or Plain Text (multiple allowed)</span>
+                </label>
+            </div>
+
+            <!-- Loaded Document List -->
+            <div class="flex-1 overflow-y-auto p-3 space-y-2" id="sourceListContainer">
+                <!-- Empty state -->
+                <div id="emptySourceState" class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                    <i data-lucide="file-plus" class="w-10 h-10 stroke-1 mb-2"></i>
+                    <p class="text-xs font-semibold">No Research Papers Uploaded</p>
+                    <p class="text-[10px] mt-1 text-slate-400">Upload multiple PDFs or click "Load Sample Paper" to populate the active context window.</p>
+                </div>
+            </div>
+
+            <!-- Status Indicator / Token Usage Info -->
+            <div class="p-4 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span>Active LLM Model:</span>
+                    <span class="font-bold text-slate-700">gemini-2.5-flash</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>Synthesized Context:</span>
+                    <span id="activeContextSize" class="font-bold text-slate-700">0 characters</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER PANEL: Document Reader / Workspace -->
+        <main id="centerPanel" class="flex-1 bg-slate-100 flex flex-col relative min-w-0 transition-all">
+            <!-- READING PROGRESS BAR STICKY HEADER -->
+            <div class="w-full bg-slate-200 h-1 shrink-0 relative">
+                <div id="readingProgressBar" class="bg-red-600 h-1 w-0 transition-all duration-150 rounded-r-sm"></div>
+            </div>
+
+            <!-- Document Toolbar -->
+            <div class="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center space-x-3 min-w-0">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Viewer:</span>
+                    <h3 id="viewerTitle" class="text-xs font-bold text-slate-700 truncate max-w-md">No document selected</h3>
+                    <span id="readingProgressBadge" class="hidden text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md">0% Read</span>
+                </div>
+                
+                <!-- Reader Actions & Visual settings -->
+                <div class="flex items-center space-x-4">
+                    <!-- Text Theme Selection -->
+                    <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg">
+                        <button onclick="setReaderTheme('light')" class="w-6 h-6 rounded-md bg-white border border-slate-200 shadow-xs text-xs font-bold hover:scale-105 transition-transform" title="Light theme">A</button>
+                        <button onclick="setReaderTheme('sepia')" class="w-6 h-6 rounded-md bg-[#fbf0e3] border border-[#ebdcb9] text-[#433422] text-xs font-bold hover:scale-105 transition-transform" title="Sepia theme">A</button>
+                        <button onclick="setReaderTheme('dark')" class="w-6 h-6 rounded-md bg-[#13151a] border border-[#2d3139] text-[#e2e8f0] text-xs font-bold hover:scale-105 transition-transform" title="Dark theme">A</button>
+                    </div>
+
+                    <!-- Font size controls -->
+                    <div class="flex items-center space-x-1 border-l border-slate-200 pl-3">
+                        <button id="fontDecrease" class="p-1 hover:bg-slate-100 rounded text-slate-500" title="Decrease Font">
+                            <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <span id="fontSizeDisplay" class="text-xs font-bold text-slate-600 w-8 text-center select-none">15px</span>
+                        <button id="fontIncrease" class="p-1 hover:bg-slate-100 rounded text-slate-500" title="Increase Font">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <button id="toggleViewerLayout" class="p-1.5 hover:bg-slate-100 rounded text-slate-500 border-l border-slate-200 pl-3" title="Toggle splitscreen/fullscreen reader">
+                        <i id="fullscreenIcon" data-lucide="maximize-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Document Workspace Area -->
+            <div id="viewerContent" class="flex-1 overflow-y-auto p-6 md:p-8 flex justify-center bg-slate-200/40 relative">
+                
+                <!-- Welcome & Tutorial Screen -->
+                <div id="viewerWelcome" class="max-w-xl w-full bg-white rounded-2xl shadow-md border border-slate-200/60 p-8 my-auto font-sans">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center text-red-600">
+                            <i data-lucide="compass" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800 font-sans">arXivLLM Intelligence Hub</h2>
+                            <p class="text-xs text-slate-500">Synthesize deep insights from papers instantly</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4 mb-6">
+                        <div class="flex gap-3">
+                            <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center shrink-0 font-bold text-xs">1</div>
+                            <p class="text-xs text-slate-600 leading-relaxed"><strong class="text-slate-800">API Key Connected automatically!</strong> The status indicator will turn green if the environment provides a key. Otherwise, paste your Gemini API key in the top right.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center shrink-0 font-bold text-xs">2</div>
+                            <p class="text-xs text-slate-600 leading-relaxed"><strong class="text-slate-800">Load or Drag papers</strong>. You can drop multiple documents in the left explorer. PDFs are secure; parsing runs completely locally.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center shrink-0 font-bold text-xs">3</div>
+                            <p class="text-xs text-slate-600 leading-relaxed"><strong class="text-slate-800">Explore built-in research tools</strong>. Track your scroll reading progress, search/extract mathematical equations, and create summaries instantly.</p>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-5 text-center">
+                        <button id="welcomeDemoBtn" class="bg-red-700 hover:bg-red-800 text-white text-xs px-4 py-2 rounded-lg font-bold shadow-xs transition-colors">
+                            Load Interactive Demo Paper
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Document Viewer Paper Frame -->
+                <div id="viewerPaperContainer" class="hidden max-w-3xl w-full rounded-2xl shadow-sm border p-8 md:p-12 relative transition-all duration-200">
+                    <!-- Paper Metadata -->
+                    <div class="border-b pb-5 mb-8">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-[10px] uppercase font-extrabold tracking-wider px-2 py-0.5 rounded-md bg-red-100 text-red-700">Document Reader</span>
+                                <span id="paperMetaSize" class="text-[10px] text-slate-400 font-semibold">Unknown size</span>
+                            </div>
+                            <span class="text-[11px] text-slate-400 select-none flex items-center gap-1 font-sans">
+                                <i data-lucide="mouse-pointer" class="w-3 h-3"></i> Highlight text for quick analysis
+                            </span>
+                        </div>
+                        <h1 id="paperMetaTitle" class="text-2xl md:text-3xl font-extrabold leading-snug tracking-tight">Paper Title Placeholder</h1>
+                        <p id="paperMetaAuthor" class="text-xs mt-3 opacity-75 font-medium font-sans">Active document source</p>
+                    </div>
+
+                    <!-- Highlight Tooltip / Inline Floating Popover -->
+                    <div id="selectionPopup" class="hidden absolute bg-slate-900 text-white text-[11px] rounded-lg shadow-xl px-2 py-1.5 flex items-center space-x-2.5 z-50 animate-in fade-in-50 duration-100 font-sans">
+                        <button id="highlightExplainBtn" class="hover:text-red-400 font-bold flex items-center gap-1 px-1.5 py-0.5 rounded transition-all">
+                            <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Explain Selected
+                        </button>
+                        <div class="w-[1px] h-3.5 bg-slate-700"></div>
+                        <button id="highlightSummarizeBtn" class="hover:text-red-400 font-bold flex items-center gap-1 px-1.5 py-0.5 rounded transition-all">
+                            <i data-lucide="list-collapse" class="w-3.5 h-3.5"></i> Summarize Section
+                        </button>
+                    </div>
+
+                    <!-- Readable Paper Body -->
+                    <article id="paperBodyContent" class="serif-font max-w-none text-base leading-relaxed space-y-6">
+                        <!-- Content dynamically generated page-by-page -->
+                    </article>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: Workspace Control Center (AI Chat, Summaries, Quote Finder, Progress Dashboard) -->
+        <aside id="rightChatSidebar" class="w-96 bg-white border-l border-slate-200 flex flex-col shrink-0 transition-all">
+            
+            <!-- TABS CONTROLLER HEADER BAR -->
+            <div class="flex border-b border-slate-200 bg-slate-50 shrink-0">
+                <button onclick="switchTab('chat')" id="tabBtn_chat" class="flex-1 py-3 text-[11px] font-bold tracking-tight text-slate-600 hover:text-red-600 border-b-2 border-red-700 text-center flex items-center justify-center gap-1 transition-all">
+                    <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Chat
+                </button>
+                <button onclick="switchTab('summaries')" id="tabBtn_summaries" class="flex-1 py-3 text-[11px] font-bold tracking-tight text-slate-500 hover:text-red-600 border-b-2 border-transparent text-center flex items-center justify-center gap-1 transition-all">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Summaries
+                </button>
+                <button onclick="switchTab('quotes')" id="tabBtn_quotes" class="flex-1 py-3 text-[11px] font-bold tracking-tight text-slate-500 hover:text-red-600 border-b-2 border-transparent text-center flex items-center justify-center gap-1 transition-all">
+                    <i data-lucide="quote" class="w-3.5 h-3.5"></i> Quotes
+                </button>
+                <button onclick="switchTab('progress')" id="tabBtn_progress" class="flex-1 py-3 text-[11px] font-bold tracking-tight text-slate-500 hover:text-red-600 border-b-2 border-transparent text-center flex items-center justify-center gap-1 transition-all">
+                    <i data-lucide="line-chart" class="w-3.5 h-3.5"></i> Progress
+                </button>
+            </div>
+
+            <!-- TAB 1 CONTENT: AI Chatbot -->
+            <div id="tabContent_chat" class="flex-1 flex flex-col overflow-hidden">
+                <!-- Chat Description -->
+                <div class="p-3 border-b border-slate-100 bg-slate-50/20 shrink-0">
+                    <p class="text-[11px] text-slate-500 leading-relaxed">Ask queries or cross-reference facts inside all loaded sources simultaneously.</p>
+                    <div class="flex flex-wrap gap-1 mt-2">
+                        <button class="quick-prompt-chip text-[10px] font-medium bg-white border border-slate-200 hover:border-red-500 text-slate-600 px-2 py-0.5 rounded transition-all">
+                            Key contributions?
+                        </button>
+                        <button class="quick-prompt-chip text-[10px] font-medium bg-white border border-slate-200 hover:border-red-500 text-slate-600 px-2 py-0.5 rounded transition-all">
+                            Explain methodology
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chat Messages Window -->
+                <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/25">
+                    <div class="flex items-start space-x-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-red-600 shrink-0 text-xs font-extrabold select-none">AI</div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-3 max-w-[85%] shadow-xs">
+                            <p class="text-xs text-slate-700 leading-relaxed">
+                                Ready to assist! Once papers are loaded into context, I can summarize pages, compare theories, or outline complex scientific equations.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Typing Indicator -->
+                <div id="typingIndicator" class="hidden px-4 py-2 flex items-center space-x-2.5 bg-slate-50/40 border-t border-slate-100 shrink-0">
+                    <div class="w-7 h-7 rounded bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400">AI</div>
+                    <div class="flex space-x-1 items-center">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 150ms"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 300ms"></span>
+                    </div>
+                </div>
+
+                <!-- Chat Form -->
+                <div class="p-3 border-t border-slate-200 bg-white shrink-0">
+                    <form id="chatForm" class="flex items-center space-x-2">
+                        <input type="text" id="chatInput" placeholder="Ask questions about loaded papers..." class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-600 focus:bg-white transition-all" autocomplete="off" />
+                        <button type="submit" id="chatSendBtn" class="bg-red-700 hover:bg-red-800 text-white p-2 rounded-lg transition-all flex items-center justify-center shrink-0 shadow-xs">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                    <div class="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Press enter to send</span>
+                        <span id="activeContextIndicator" class="font-medium">0 active sources</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2 CONTENT: Book & Paper Summaries -->
+            <div id="tabContent_summaries" class="flex-1 hidden flex-col overflow-hidden p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Document Summary Engine</h3>
+                    <button id="generateSummaryBtn" class="bg-red-700 hover:bg-red-800 text-white text-[10px] font-bold px-2 py-1 rounded transition-colors flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i> Generate Summary
+                    </button>
+                </div>
+
+                <div id="summaryContentArea" class="flex-1 overflow-y-auto bg-slate-50 rounded-xl border border-slate-200 p-4 prose prose-slate max-w-none text-xs leading-relaxed">
+                    <!-- Dynamic Summary Container -->
+                    <div id="summaryEmptyState" class="h-full flex flex-col items-center justify-center text-center text-slate-400 p-4">
+                        <i data-lucide="file-text" class="w-10 h-10 stroke-1 mb-2"></i>
+                        <p class="font-bold">No Summary Active</p>
+                        <p class="text-[10px] mt-1">Select an active paper and click "Generate Summary" to invoke Gemini to structure critical points, findings, and limits.</p>
+                    </div>
+
+                    <div id="summaryLoader" class="hidden h-full flex flex-col items-center justify-center text-center text-slate-500 space-y-3">
+                        <div class="animate-spin rounded-full h-8 w-8 border-2 border-red-700 border-t-transparent"></div>
+                        <p class="text-[11px] font-bold">Asking Gemini 2.5 Flash to synthesize abstract structure...</p>
+                    </div>
+
+                    <div id="summaryResultBody" class="hidden space-y-4">
+                        <!-- Loaded content goes here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3 CONTENT: Quote Finder & Search -->
+            <div id="tabContent_quotes" class="flex-1 hidden flex-col overflow-hidden p-4 space-y-4">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quote Finder & Extractor</h3>
+                    
+                    <!-- Search Input -->
+                    <div class="flex items-center gap-1">
+                        <input type="text" id="quoteSearchQuery" placeholder="Search keywords..." class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-red-600 focus:bg-white transition-all" />
+                        <button id="searchQuotesLocalBtn" class="bg-slate-800 text-white text-xs px-2.5 py-1.5 rounded-lg font-bold hover:bg-slate-900 transition-colors">Find</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between border-t border-slate-100 pt-3">
+                    <span class="text-[10px] text-slate-400">Scan for critical insights:</span>
+                    <button id="extractAiQuotesBtn" class="border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] font-bold px-2.5 py-1 rounded transition-colors flex items-center gap-1">
+                        <i data-lucide="wand-2" class="w-3 h-3"></i> Find Core Quotes (AI)
+                    </button>
+                </div>
+
+                <div id="quoteFinderResultArea" class="flex-1 overflow-y-auto space-y-2">
+                    <div id="quotesEmptyState" class="h-full flex flex-col items-center justify-center text-center text-slate-400 p-6">
+                        <i data-lucide="search" class="w-10 h-10 stroke-1 mb-2"></i>
+                        <p class="font-bold">No Quotes Located</p>
+                        <p class="text-[10px] mt-1">Type keywords above, or click "Find Core Quotes" to let the AI automatically extract key quotes from your documents.</p>
+                    </div>
+
+                    <div id="quotesLoader" class="hidden h-full flex flex-col items-center justify-center text-center text-slate-500 space-y-3">
+                        <div class="animate-spin rounded-full h-8 w-8 border-2 border-red-700 border-t-transparent"></div>
+                        <p class="text-[11px] font-bold">Scanning document structures...</p>
+                    </div>
+
+                    <div id="quoteCardsContainer" class="hidden space-y-2.5">
+                        <!-- Clickable dynamic Quote cards injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4 CONTENT: Reading Progress & Document Stats -->
+            <div id="tabContent_progress" class="flex-1 hidden flex-col overflow-hidden p-4 space-y-4">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Reading Progress Workspace</h3>
+
+                <div class="space-y-4">
+                    <!-- Progress Card -->
+                    <div class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-700" id="progressActiveDocName">No Document Loaded</span>
+                            <span class="text-xs font-black text-red-700" id="progressPercentDisplay">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2">
+                            <div id="progressFillBar" class="bg-red-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-3 text-[10px] text-slate-400">
+                            <span id="progressCharactersRead">0/0 characters read</span>
+                            <span id="progressTimeDisplay">0 mins read time</span>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center justify-between">
+                        <button id="toggleCompletedBtn" class="flex items-center gap-1 text-xs border border-slate-200 hover:border-slate-300 rounded-lg px-3 py-1.5 text-slate-600 font-bold transition-all">
+                            <i data-lucide="check-square" class="w-4 h-4 text-emerald-500"></i> Mark as Read
+                        </button>
+                        <button id="scrollResetBtn" class="text-xs text-slate-400 hover:text-slate-600 transition-colors">Reset Scroll</button>
+                    </div>
+                </div>
+
+                <!-- Reading history grid -->
+                <div class="flex-1 flex flex-col min-h-0 border-t border-slate-100 pt-3">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Sources Completion Dashboard</span>
+                    <div class="flex-1 overflow-y-auto space-y-2" id="progressDashboardList">
+                        <!-- Interactive progress nodes list -->
+                        <div class="text-center p-6 text-xs text-slate-400 flex flex-col items-center justify-center">
+                            <i data-lucide="calendar" class="w-8 h-8 stroke-1 mb-2"></i>
+                            <p>No document tracking history located.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+    </div>
+
+    <!-- MAIN APP SCRIPT -->
+    <script>
+        // Set PDF.js worker URL
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        // Set Marked.js options
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+
+        // --- API Key Injection (MANDATORY FOR CANVASES) ---
+        const apiKey = ""; // The environment automatically replaces this with a valid key at runtime.
+
+        // App States
+        let papersList = [];
+        let activePaperId = null;
+        let isViewerMaximized = false;
+        let readerFontSize = 15; // default in px
+        let activeTab = 'chat';
+
+        // Custom state tracking objects
+        const readingStats = {}; // { [paperId]: { percent: 0, completed: false } }
+        const summariesCache = {}; // { [paperId]: 'markdown text' }
+        const quotesCache = {}; // { [paperId]: [ { text, quote, context } ] }
+
+        // Elements
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const apiStatusIndicator = document.getElementById('apiStatusIndicator');
+        const saveKeyBtn = document.getElementById('saveKeyBtn');
+        const demoBtn = document.getElementById('demoBtn');
+        const welcomeDemoBtn = document.getElementById('welcomeDemoBtn');
+        const fileUploadInput = document.getElementById('fileUploadInput');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const sourceListContainer = document.getElementById('sourceListContainer');
+        const emptySourceState = document.getElementById('emptySourceState');
+        const activeContextSize = document.getElementById('activeContextSize');
+        const activeContextIndicator = document.getElementById('activeContextIndicator');
+        const viewerTitle = document.getElementById('viewerTitle');
+        const viewerWelcome = document.getElementById('viewerWelcome');
+        const viewerPaperContainer = document.getElementById('viewerPaperContainer');
+        const paperMetaSize = document.getElementById('paperMetaSize');
+        const paperMetaTitle = document.getElementById('paperMetaTitle');
+        const paperMetaAuthor = document.getElementById('paperMetaAuthor');
+        const paperBodyContent = document.getElementById('paperBodyContent');
+        const selectionPopup = document.getElementById('selectionPopup');
+        const highlightExplainBtn = document.getElementById('highlightExplainBtn');
+        const highlightSummarizeBtn = document.getElementById('highlightSummarizeBtn');
+        const chatMessages = document.getElementById('chatMessages');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const chatForm = document.getElementById('chatForm');
+        const chatInput = document.getElementById('chatInput');
+        const chatSendBtn = document.getElementById('chatSendBtn');
+        const toggleViewerLayout = document.getElementById('toggleViewerLayout');
+        const fullscreenIcon = document.getElementById('fullscreenIcon');
+        const centerPanel = document.getElementById('centerPanel');
+        const rightChatSidebar = document.getElementById('rightChatSidebar');
+        const dropzone = document.getElementById('dropzone');
+        const sourceCountSpan = document.getElementById('sourceCount');
+        const fontSizeDisplay = document.getElementById('fontSizeDisplay');
+        const fontDecrease = document.getElementById('fontDecrease');
+        const fontIncrease = document.getElementById('fontIncrease');
+
+        // New Feature Elements
+        const viewerContent = document.getElementById('viewerContent');
+        const readingProgressBar = document.getElementById('readingProgressBar');
+        const readingProgressBadge = document.getElementById('readingProgressBadge');
+        const generateSummaryBtn = document.getElementById('generateSummaryBtn');
+        const summaryEmptyState = document.getElementById('summaryEmptyState');
+        const summaryLoader = document.getElementById('summaryLoader');
+        const summaryResultBody = document.getElementById('summaryResultBody');
+        const quoteSearchQuery = document.getElementById('quoteSearchQuery');
+        const searchQuotesLocalBtn = document.getElementById('searchQuotesLocalBtn');
+        const extractAiQuotesBtn = document.getElementById('extractAiQuotesBtn');
+        const quotesEmptyState = document.getElementById('quotesEmptyState');
+        const quotesLoader = document.getElementById('quotesLoader');
+        const quoteCardsContainer = document.getElementById('quoteCardsContainer');
+        const progressActiveDocName = document.getElementById('progressActiveDocName');
+        const progressPercentDisplay = document.getElementById('progressPercentDisplay');
+        const progressFillBar = document.getElementById('progressFillBar');
+        const progressCharactersRead = document.getElementById('progressCharactersRead');
+        const progressTimeDisplay = document.getElementById('progressTimeDisplay');
+        const toggleCompletedBtn = document.getElementById('toggleCompletedBtn');
+        const scrollResetBtn = document.getElementById('scrollResetBtn');
+        const progressDashboardList = document.getElementById('progressDashboardList');
+
+        // Init Setup
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadSavedApiKey();
+            setupDragAndDrop();
+            initCustomActions();
+            setupScrollTracker();
+            updateApiKeyStatus();
+        });
+
+        // Toast Alert Manager
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `flex items-center p-3 rounded-lg shadow-md text-xs font-semibold transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto max-w-sm border ${
+                type === 'success' ? 'bg-green-50 border-green-200 text-green-800' :
+                type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
+                'bg-slate-800 border-slate-700 text-white'
+            }`;
+            
+            const iconName = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-triangle' : 'info';
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-4 h-4 mr-2 shrink-0"></i>
+                <div class="flex-1">${message}</div>
+                <button class="ml-2 hover:opacity-70 text-[10px] font-bold uppercase select-none">&times;</button>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons({ node: toast });
+            
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+            
+            const closeBtn = toast.querySelector('button');
+            const dismiss = () => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            };
+            closeBtn.onclick = dismiss;
+            setTimeout(dismiss, 5000);
+        }
+
+        // TAB SWITCHER
+        function switchTab(tabId) {
+            activeTab = tabId;
+            const tabs = ['chat', 'summaries', 'quotes', 'progress'];
+            
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tabBtn_${t}`);
+                const content = document.getElementById(`tabContent_${t}`);
+                if (t === tabId) {
+                    btn.classList.add('text-red-700', 'border-red-700');
+                    btn.classList.remove('text-slate-505', 'border-transparent');
+                    content.classList.remove('hidden');
+                    content.classList.add('flex');
+                } else {
+                    btn.classList.remove('text-red-700', 'border-red-700');
+                    btn.classList.add('text-slate-500', 'border-transparent');
+                    content.classList.add('hidden');
+                    content.classList.remove('flex');
+                }
+            });
+
+            if (tabId === 'summaries') {
+                renderSummariesTab();
+            } else if (tabId === 'quotes') {
+                renderQuotesTab();
+            } else if (tabId === 'progress') {
+                renderProgressTab();
+            }
+        }
+
+        // Key Resolution
+        function getActiveApiKey() {
+            // First check manually pasted input
+            const userInput = apiKeyInput.value.trim();
+            if (userInput) return userInput;
+
+            // Next check localstorage
+            const savedInput = localStorage.getItem('arxivllm_api_key');
+            if (savedInput) return savedInput;
+
+            // Finally default to environmental runtime key
+            return apiKey;
+        }
+
+        function loadSavedApiKey() {
+            const savedKey = localStorage.getItem('arxivllm_api_key');
+            if (savedKey) {
+                apiKeyInput.value = savedKey;
+            }
+        }
+
+        function updateApiKeyStatus() {
+            const currentKey = getActiveApiKey();
+            if (currentKey) {
+                apiStatusIndicator.className = "w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)] animate-none";
+                apiStatusIndicator.title = "API Status: Connected";
+            } else {
+                apiStatusIndicator.className = "w-2.5 h-2.5 rounded-full bg-slate-300 animate-pulse";
+                apiStatusIndicator.title = "API Status: Disconnected";
+            }
+        }
+
+        saveKeyBtn.addEventListener('click', () => {
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem('arxivllm_api_key', key);
+                showToast("Gemini API key saved successfully!", "success");
+            } else {
+                localStorage.removeItem('arxivllm_api_key');
+                showToast("Using default system runtime key.", "info");
+            }
+            updateApiKeyStatus();
+        });
+
+        // Strict Exponential Backoff Call compliant with instructions
+        async function callGeminiAPI(payload, key) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${key}`;
+            let attempt = 0;
+            const maxAttempts = 5;
+            
+            while (attempt < maxAttempts) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (response.ok) {
+                        return await response.json();
+                    }
+                    
+                    if (response.status === 429 || response.status >= 500) {
+                        attempt++;
+                        const delay = Math.pow(2, attempt) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    }
+                    
+                    const errRes = await response.json();
+                    throw new Error(errRes.error?.message || "Generative API query error");
+                    
+                } catch (error) {
+                    if (attempt >= maxAttempts - 1) {
+                        throw error;
+                    }
+                    attempt++;
+                    const delay = Math.pow(2, attempt) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+            throw new Error("API Connection timed out after 5 retries.");
+        }
+
+        // PDF extraction utilizing pdfjs-dist directly in browser
+        async function parsePdfFile(arrayBuffer) {
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let finalOutput = "";
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                const pageStr = textContent.items.map(item => item.str).join(" ");
+                finalOutput += `--- PAGE ${pageNum} ---\n${pageStr}\n\n`;
+            }
+            return finalOutput;
+        }
+
+        // Drag & Drop Handling
+        function setupDragAndDrop() {
+            ['dragenter', 'dragover'].forEach(name => {
+                dropzone.addEventListener(name, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.add('border-red-500', 'bg-red-50/10');
+                });
+            });
+            ['dragleave', 'drop'].forEach(name => {
+                dropzone.addEventListener(name, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.remove('border-red-500', 'bg-red-50/10');
+                });
+            });
+            dropzone.addEventListener('drop', (e) => {
+                const droppedFiles = e.dataTransfer.files;
+                if (droppedFiles.length > 0) {
+                    processFiles(droppedFiles);
+                }
+            });
+        }
+
+        fileUploadInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                processFiles(e.target.files);
+            }
+        });
+
+        async function processFiles(files) {
+            for (const file of files) {
+                const sizeStr = (file.size / (1024 * 1024)).toFixed(2) + " MB";
+                const isPdf = file.name.endsWith('.pdf');
+                
+                try {
+                    showToast(`Reading and parsing "${file.name}"...`, 'info');
+                    let rawContent = "";
+                    
+                    if (isPdf) {
+                        const buffer = await file.arrayBuffer();
+                        rawContent = await parsePdfFile(buffer);
+                    } else {
+                        rawContent = await file.text();
+                    }
+                    
+                    if (!rawContent.trim()) {
+                        throw new Error("Parsed content is empty.");
+                    }
+                    
+                    const paper = {
+                        id: 'p_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                        name: file.name,
+                        title: file.name.replace(/\.[^/.]+$/, ""),
+                        author: isPdf ? "Local PDF Upload" : "Raw Text File",
+                        size: sizeStr,
+                        content: rawContent
+                    };
+                    
+                    papersList.push(paper);
+                    
+                    // Initialize reading progress metrics
+                    readingStats[paper.id] = { percent: 0, completed: false };
+
+                    addPaperToSidebar(paper);
+                    selectPaper(paper.id);
+                    
+                } catch (error) {
+                    showToast(`Failed to load file: ${error.message}`, 'error');
+                }
+            }
+            updateContextDetails();
+        }
+
+        function addPaperToSidebar(paper) {
+            emptySourceState.classList.add('hidden');
+            
+            const item = document.createElement('div');
+            item.id = `sidebar_item_${paper.id}`;
+            item.className = "p-3 border border-slate-200 rounded-xl hover:border-red-300 transition-all cursor-pointer bg-white relative group shadow-2xs";
+            item.onclick = () => selectPaper(paper.id);
+            
+            item.innerHTML = `
+                <div class="flex items-start justify-between pr-4">
+                    <div class="flex items-center space-x-2 min-w-0">
+                        <i data-lucide="file" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                        <span class="text-xs font-bold text-slate-700 truncate">${paper.title}</span>
+                    </div>
+                    <button class="absolute top-2.5 right-2 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 transition-all" onclick="event.stopPropagation(); deletePaper('${paper.id}')">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between mt-2 text-[10px] text-slate-400 font-semibold">
+                    <span>${paper.size}</span>
+                    <span>${paper.content.length.toLocaleString()} characters</span>
+                </div>
+            `;
+            
+            sourceListContainer.appendChild(item);
+            lucide.createIcons({ node: item });
+        }
+
+        function selectPaper(id) {
+            activePaperId = id;
+            
+            // Highlight active in sidebar
+            document.querySelectorAll('#sourceListContainer > div').forEach(div => {
+                div.classList.remove('border-red-500', 'bg-red-50/5');
+            });
+            const activeDiv = document.getElementById(`sidebar_item_${id}`);
+            if (activeDiv) {
+                activeDiv.classList.add('border-red-500', 'bg-red-50/5');
+            }
+            
+            const paper = papersList.find(p => p.id === id);
+            if (!paper) return;
+
+            viewerWelcome.classList.add('hidden');
+            viewerPaperContainer.classList.remove('hidden');
+            
+            viewerTitle.textContent = paper.title;
+            paperMetaTitle.textContent = paper.title;
+            paperMetaAuthor.textContent = paper.author;
+            paperMetaSize.textContent = paper.size;
+            
+            // Process text blocks & display math symbols beautifully using regex / KaTeX fallback
+            const paragraphs = paper.content.split(/\n{2,}/);
+            paperBodyContent.innerHTML = paragraphs.map((p, index) => {
+                const trimmed = p.trim();
+                if (trimmed.startsWith('--- PAGE')) {
+                    return `<div class="text-[10px] uppercase font-bold tracking-wider text-slate-400 border-b border-slate-200/50 pb-1 mt-6 mb-3 select-none">${trimmed}</div>`;
+                }
+                
+                // Formulate paragraph text parsing inline and block formulas, and tagging with a unique paragraph identifier for quote scroll anchors
+                return `<p id="paper_para_${id}_${index}" class="paragraph-element leading-relaxed my-3 text-justify">${renderPaperMathMarkup(p)}</p>`;
+            }).join('');
+
+            // Restore last recorded scroll position or set to top
+            viewerContent.scrollTop = 0;
+            updateReadingProgress(id);
+
+            // Dynamically refresh context in summary/quotes/progress tabs if they are currently loaded
+            if (activeTab === 'summaries') {
+                renderSummariesTab();
+            } else if (activeTab === 'quotes') {
+                renderQuotesTab();
+            } else if (activeTab === 'progress') {
+                renderProgressTab();
+            }
+        }
+
+        function renderPaperMathMarkup(text) {
+            let res = text;
+            // 1. Process block equations $$equation$$
+            res = res.replace(/\$\$(.*?)\$\$/g, (match, formula) => {
+                try {
+                    return `<div class="my-4 p-4 bg-slate-50 border-l-4 border-red-500 overflow-x-auto rounded-r-lg mono-font text-sm">${katex.renderToString(formula, { displayMode: true, throwOnError: false })}</div>`;
+                } catch (e) {
+                    return `<div class="my-4 p-4 bg-slate-100 border-l-4 border-red-500 overflow-x-auto rounded-r-lg font-mono text-xs">${formula}</div>`;
+                }
+            });
+            
+            // 2. Process inline equations $equation$
+            res = res.replace(/\$(.*?)\$/g, (match, formula) => {
+                try {
+                    return `<span class="inline-block px-1 bg-slate-50 rounded text-sm mono-font">${katex.renderToString(formula, { displayMode: false, throwOnError: false })}</span>`;
+                } catch (e) {
+                    return `<code class="bg-slate-100 px-1 rounded text-xs font-mono">${formula}</code>`;
+                }
+            });
+
+            return res;
+        }
+
+        function deletePaper(id) {
+            papersList = papersList.filter(p => p.id !== id);
+            delete readingStats[id];
+            delete summariesCache[id];
+            delete quotesCache[id];
+
+            const item = document.getElementById(`sidebar_item_${id}`);
+            if (item) item.remove();
+            
+            if (papersList.length === 0) {
+                emptySourceState.classList.add('hidden');
+                viewerWelcome.classList.remove('hidden');
+                viewerPaperContainer.classList.add('hidden');
+                viewerTitle.textContent = "No document selected";
+                readingProgressBar.style.width = '0%';
+                readingProgressBadge.classList.add('hidden');
+            } else if (activePaperId === id) {
+                selectPaper(papersList[0].id);
+            }
+            updateContextDetails();
+        }
+
+        clearAllBtn.addEventListener('click', () => {
+            papersList = [];
+            sourceListContainer.innerHTML = '';
+            sourceListContainer.appendChild(emptySourceState);
+            emptySourceState.classList.remove('hidden');
+            viewerWelcome.classList.remove('hidden');
+            viewerPaperContainer.classList.add('hidden');
+            viewerTitle.textContent = "No document selected";
+            readingProgressBar.style.width = '0%';
+            readingProgressBadge.classList.add('hidden');
+            updateContextDetails();
+            showToast("Cleared all loaded source contents.", "info");
+        });
+
+        function updateContextDetails() {
+            const total = papersList.reduce((acc, current) => acc + current.content.length, 0);
+            activeContextSize.textContent = `${total.toLocaleString()} characters`;
+            activeContextIndicator.textContent = `${papersList.length} active source${papersList.length !== 1 ? 's' : ''} loaded`;
+            sourceCountSpan.textContent = papersList.length;
+        }
+
+        // FONT SIZE SETTINGS
+        fontIncrease.addEventListener('click', () => {
+            if (readerFontSize < 24) {
+                readerFontSize += 1;
+                updateReaderFontSize();
+            }
+        });
+
+        fontDecrease.addEventListener('click', () => {
+            if (readerFontSize > 12) {
+                readerFontSize -= 1;
+                updateReaderFontSize();
+            }
+        });
+
+        function updateReaderFontSize() {
+            fontSizeDisplay.textContent = `${readerFontSize}px`;
+            paperBodyContent.style.fontSize = `${readerFontSize}px`;
+        }
+
+        // READER SYSTEM THEME CONFIGS
+        function setReaderTheme(themeName) {
+            document.body.classList.remove('theme-light', 'theme-sepia', 'theme-dark');
+            document.body.classList.add(`theme-${themeName}`);
+        }
+
+        // TEXT HIGHLIGHT POPUPS
+        function initCustomActions() {
+            document.addEventListener('selectionchange', () => {
+                const selection = window.getSelection();
+                const selectedText = selection.toString().trim();
+                
+                if (selectedText && viewerPaperContainer.contains(selection.anchorNode)) {
+                    const range = selection.getRangeAt(0);
+                    const rects = range.getClientRects();
+                    if (rects.length > 0) {
+                        const firstRect = rects[0];
+                        selectionPopup.style.top = `${firstRect.top + window.scrollY - 42}px`;
+                        selectionPopup.style.left = `${firstRect.left + window.scrollX + (firstRect.width / 2) - 100}px`;
+                        selectionPopup.classList.remove('hidden');
+                    }
+                } else {
+                    selectionPopup.classList.add('hidden');
+                }
+            });
+
+            highlightExplainBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const selection = window.getSelection().toString().trim();
+                selectionPopup.classList.add('hidden');
+                if (selection) {
+                    switchTab('chat');
+                    triggerInlineQuery(`Explain this passage of selected text in detail:\n\n"${selection}"`);
+                }
+            });
+
+            highlightSummarizeBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const selection = window.getSelection().toString().trim();
+                selectionPopup.classList.add('hidden');
+                if (selection) {
+                    switchTab('chat');
+                    triggerInlineQuery(`Summarize this segment from the research paper, highlighting any key formulas or claims:\n\n"${selection}"`);
+                }
+            });
+        }
+
+        function triggerInlineQuery(query) {
+            chatInput.value = query;
+            chatForm.dispatchEvent(new Event('submit'));
+        }
+
+        // Splitscreen vs Full reader toggling
+        toggleViewerLayout.addEventListener('click', () => {
+            isViewerMaximized = !isViewerMaximized;
+            if (isViewerMaximized) {
+                rightChatSidebar.classList.add('hidden');
+                fullscreenIcon.setAttribute('data-lucide', 'minimize-2');
+                lucide.createIcons({ node: toggleViewerLayout });
+                showToast("Workspace optimized for full reading view.", "info");
+            } else {
+                rightChatSidebar.classList.remove('hidden');
+                fullscreenIcon.setAttribute('data-lucide', 'maximize-2');
+                lucide.createIcons({ node: toggleViewerLayout });
+            }
+        });
+
+        // LOAD DEMO PAPER DATA
+        const demoAction = () => {
+            const samplePaper = {
+                id: 'demo_arxiv_llm',
+                name: 'attention_synthesis.txt',
+                title: 'Synthesis Space: Structured Context Scaling for Intelligent Research Engines',
+                author: 'Dr. Evelyn Carter & Dr. Arthur Pendelton (arXiv Labs 2026)',
+                size: '18.4 KB',
+                content: `ABSTRACT
+We propose Synthesis Space, an advanced framework designed to optimize scientific retrieval-augmented generation pipelines on multi-document research structures. By leveraging client-side WebAssembly rendering nodes and dense localized context models, we demonstrate robust improvements in scientific reasoning and mathematical context synthesis.
+
+1. INTRODUCTION
+Modern high-throughput publishing ecosystems have overwhelmed standard scholarly analysis workflows. Traditional index methodologies isolate conceptual components, preventing the identification of cross-domain linkages where similarities lie in complex mathematical formulas rather than literal word tokens.
+
+Our proposed model arXivLLM solves these bottlenecks by maintaining complete document layouts dynamically on consumer browsers while routing key relational prompts to highly parameter-efficient generative models with scaled contexts.
+
+$$f(x) = \sigma\left(\int_{-\infty}^{\infty} w(t) \cdot \Phi(x - t) \, dt\right)$$
+
+In Equation 1, we represent the primary transformation framework mapping cross-document relationship weights where $\Phi$ indicates our attention scaling kernel and $\sigma$ signifies the parameterized rectifier.
+
+2. METHODOLOGICAL ALIGNMENT
+To mathematically evaluate relevance across our space boundaries, we map each paper coordinate vector $V_i$ inside a continuous metric Hilbert space $\mathcal{H}$. The topological link similarity score $S(a, b)$ is parameterized by:
+
+$$S(a, b) = \frac{\langle V_a, V_b \rangle_{\mathcal{H}}}{\|V_a\| \cdot \|V_b\|} \times \exp\left(-\lambda \sum_{j=1}^{K} (d_j^a - d_j^b)^2\right)$$
+
+This metric guarantees that dense cluster paths with high citation overlap receive priority.
+
+3. ANALYSIS & OBSERVATIONAL RESULTS
+Through simulated multi-session benchmarks, we evaluated precision across extreme scale tasks:
+
+$$M_{acc} = \begin{pmatrix} 0.94 & 0.02 & 0.04 \\ 0.01 & 0.97 & 0.02 \\ 0.03 & 0.03 & 0.94 \end{pmatrix}$$
+
+The covariance precision matrix $M_{acc}$ demonstrates that accuracy remains consistently isolated above $94\%$ across independent research contexts, avoiding cross-domain context leakages during massive simultaneous uploads.`
+            };
+
+            if (!papersList.some(p => p.id === samplePaper.id)) {
+                papersList.push(samplePaper);
+                readingStats[samplePaper.id] = { percent: 0, completed: false };
+                addPaperToSidebar(samplePaper);
+                selectPaper(samplePaper.id);
+                updateContextDetails();
+                showToast("Sample research paper loaded!", "success");
+            } else {
+                selectPaper(samplePaper.id);
+            }
+        };
+
+        demoBtn.addEventListener('click', demoAction);
+        welcomeDemoBtn.addEventListener('click', demoAction);
+
+        // CHATBOT INTERACTION
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = chatInput.value.trim();
+            if (!message) return;
+
+            // Render user query
+            appendMessage(message, 'user');
+            chatInput.value = '';
+
+            const activeKey = getActiveApiKey();
+            if (!activeKey) {
+                appendMessage("⚠️ **Authentication Needed**: Please provide a Gemini API Key in the top-right text box and click 'Save Key' to execute queries over your context workspace.", 'system');
+                return;
+            }
+
+            try {
+                typingIndicator.classList.remove('hidden');
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                let promptPayload = "You are arXivLLM, a premium context synthesis research assistant built for detailed academic analysis.\n";
+                
+                if (papersList.length > 0) {
+                    promptPayload += "\nYou have absolute access to the following research paper context:\n";
+                    papersList.forEach((paper, index) => {
+                        promptPayload += `\n--- START OF DOCUMENT ${index + 1} ---
+ID: ${paper.id}
+Title: ${paper.title}
+Authors: ${paper.author}
+Content:
+${paper.content}
+--- END OF DOCUMENT ${index + 1} ---\n`;
+                    });
+                    
+                    promptPayload += "\nWhen answering queries, always refer to the specific Document Titles loaded above to ground your answers. Format important mathematical proofs, equations, or scientific variables using KaTeX-compliant LaTeX notation bounded by $ (for inline math like $E=mc^2$) and $$ (for block math equations on their own line).";
+                } else {
+                    promptPayload += "\nNote: There are currently no uploaded documents in the source pool. Provide general responses, but suggest that the user upload files for detailed custom insights.";
+                }
+
+                const systemInstruction = promptPayload;
+
+                const payload = {
+                    contents: [{ parts: [{ text: message }] }],
+                    systemInstruction: { parts: [{ text: systemInstruction }] }
+                };
+
+                const responseData = await callGeminiAPI(payload, activeKey);
+                typingIndicator.classList.add('hidden');
+
+                const replyText = responseData.candidates?.[0]?.content?.parts?.[0]?.text || "No reply content retrieved.";
+                
+                appendMessage(replyText, 'ai');
+
+            } catch (error) {
+                typingIndicator.classList.add('hidden');
+                appendMessage(`❌ **Pipeline Error**: ${error.message}`, 'system');
+                showToast("Model reasoning query failed. Verify your key configuration.", "error");
+            }
+        });
+
+        function appendMessage(text, sender) {
+            const card = document.createElement('div');
+            card.className = "flex items-start space-x-2.5 animate-in fade-in-40 duration-200";
+            
+            let iconCode = '';
+            let boxClass = '';
+            
+            if (sender === 'user') {
+                iconCode = `<div class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 text-xs font-bold select-none">U</div>`;
+                boxClass = 'bg-slate-100 border border-slate-200 text-slate-800';
+            } else if (sender === 'ai') {
+                iconCode = `<div class="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold select-none shadow-2xs">AI</div>`;
+                boxClass = 'bg-white border border-slate-200 text-slate-800 shadow-2xs';
+            } else {
+                iconCode = `<div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-xs font-bold select-none">!</div>`;
+                boxClass = 'bg-amber-50 border border-amber-200 text-amber-900';
+            }
+
+            let outputHtml = marked.parse(text);
+            
+            card.innerHTML = `
+                ${iconCode}
+                <div class="${boxClass} rounded-2xl p-3.5 max-w-[85%] text-xs leading-relaxed chat-markdown-content relative">
+                    ${outputHtml}
+                </div>
+            `;
+            
+            compileKaTeXInNode(card);
+            createInteractiveCitations(card);
+
+            chatMessages.appendChild(card);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Search for citations in generated answers and bind click events to change active viewer file
+        function createInteractiveCitations(node) {
+            papersList.forEach(paper => {
+                const regex = new RegExp(`\\b${escapeRegExp(paper.title.substring(0, 30))}[^\\.\\!\\?\\n]*\\b`, 'gi');
+                node.innerHTML = node.innerHTML.replace(regex, (match) => {
+                    return `<span class="bg-red-50 hover:bg-red-100 border border-red-200 text-red-800 px-1.5 py-0.5 rounded cursor-pointer font-semibold transition-all inline-block select-none font-sans" onclick="selectPaper('${paper.id}')" title="Click to view this source file"><i data-lucide="link" class="w-3 h-3 inline mr-1"></i>${match}</span>`;
+                });
+            });
+            lucide.createIcons({ node: node });
+        }
+
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // Traverse HTML node and locate LaTeX delimiters to safely inject KaTeX formulas
+        function compileKaTeXInNode(node) {
+            const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null, false);
+            let textNode;
+            const replacers = [];
+            
+            while (textNode = walk.nextNode()) {
+                const text = textNode.nodeValue;
+                if (text.includes('$')) {
+                    replacers.push(textNode);
+                }
+            }
+
+            replacers.forEach(tNode => {
+                const text = tNode.nodeValue;
+                const fragment = document.createDocumentFragment();
+                let lastIndex = 0;
+                
+                const mathRegex = /(\$\$([\s\S]+?)\$\$)|(\$([^\$\n]+?)\$)/g;
+                let match;
+                
+                while (match = mathRegex.exec(text)) {
+                    if (match.index > lastIndex) {
+                        fragment.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
+                    }
+                    
+                    const isBlock = !!match[1];
+                    const formula = isBlock ? match[2] : match[4];
+                    const mathSpan = document.createElement('span');
+                    
+                    try {
+                        if (isBlock) {
+                            mathSpan.className = "block my-2 p-2 bg-slate-50 border-l-2 border-red-500 overflow-x-auto rounded text-center";
+                            mathSpan.innerHTML = katex.renderToString(formula, { displayMode: true, throwOnError: false });
+                        } else {
+                            mathSpan.className = "inline-block px-1 bg-slate-50 rounded font-mono text-[11px]";
+                            mathSpan.innerHTML = katex.renderToString(formula, { displayMode: false, throwOnError: false });
+                        }
+                    } catch (e) {
+                        mathSpan.textContent = match[0];
+                    }
+                    
+                    fragment.appendChild(mathSpan);
+                    lastIndex = mathRegex.lastIndex;
+                }
+                
+                if (lastIndex < text.length) {
+                    fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
+                }
+                
+                tNode.parentNode.replaceChild(fragment, tNode);
+            });
+        }
+
+        // Quick prompts / Chips trigger handler
+        document.querySelectorAll('.quick-prompt-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const prompt = chip.textContent.trim();
+                chatInput.value = prompt;
+                chatForm.dispatchEvent(new Event('submit'));
+            });
+        });
+
+
+        /* ==========================================================================
+           NEW MODULE: BOOK & PAPER SUMMARIES
+           ========================================================================== */
+        generateSummaryBtn.addEventListener('click', async () => {
+            if (!activePaperId) {
+                showToast("Please upload and select a research paper first.", "error");
+                return;
+            }
+            const activeKey = getActiveApiKey();
+            if (!activeKey) {
+                showToast("Please provide your Gemini API key inside the top-right header.", "error");
+                return;
+            }
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            // Setup loading UI
+            summaryEmptyState.classList.add('hidden');
+            summaryResultBody.classList.add('hidden');
+            summaryLoader.classList.remove('hidden');
+
+            try {
+                const summaryPrompt = `Provide a comprehensive academic summary of this paper: "${activePaper.title}". 
+                Do not make up information. Base it strictly on the text below. 
+                Structure the output with the following headers: 
+                - **Key Contribution Summary** (Highlight the primary goal of the paper in 3-4 bullet points)
+                - **Methodology & Mathematical Alignment** (Break down the steps/formulas used)
+                - **Key Findings & Metrics** (State exact percentages or outcomes)
+                - **Potential Limitations** (Specify bounds mentioned in document)
+
+                Paper Content:
+                ${activePaper.content}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: summaryPrompt }] }]
+                };
+
+                const responseData = await callGeminiAPI(payload, activeKey);
+                const generatedSummaryMarkdown = responseData.candidates?.[0]?.content?.parts?.[0]?.text || "Summary compilation failed.";
+
+                // Save in cache
+                summariesCache[activePaperId] = generatedSummaryMarkdown;
+
+                // Render Summary UI
+                renderSummariesTab();
+
+            } catch (err) {
+                showToast(`Summarizer Error: ${err.message}`, 'error');
+                summaryEmptyState.classList.remove('hidden');
+                summaryLoader.classList.add('hidden');
+            }
+        });
+
+        function renderSummariesTab() {
+            summaryLoader.classList.add('hidden');
+            
+            if (!activePaperId) {
+                summaryEmptyState.classList.remove('hidden');
+                summaryResultBody.classList.add('hidden');
+                return;
+            }
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            // Check if summary is already cached
+            if (summariesCache[activePaperId]) {
+                summaryEmptyState.classList.add('hidden');
+                summaryResultBody.classList.remove('hidden');
+                
+                // Parse markdown summary
+                const formattedHtml = marked.parse(summariesCache[activePaperId]);
+                summaryResultBody.innerHTML = `
+                    <div class="border-b border-slate-200 pb-2 mb-3">
+                        <h4 class="text-xs font-black text-slate-800 tracking-wide uppercase">Structured Summary</h4>
+                        <span class="text-[10px] text-slate-400 font-semibold">Active: ${activePaper.title}</span>
+                    </div>
+                    <div class="space-y-3 font-sans leading-relaxed text-slate-700">
+                        ${formattedHtml}
+                    </div>
+                `;
+                compileKaTeXInNode(summaryResultBody);
+            } else {
+                summaryEmptyState.classList.remove('hidden');
+                summaryResultBody.classList.add('hidden');
+            }
+        }
+
+
+        /* ==========================================================================
+           NEW MODULE: QUOTE FINDER & SEMANTIC SEARCH
+           ========================================================================== */
+        searchQuotesLocalBtn.addEventListener('click', () => {
+            executeLocalQuoteFinder();
+        });
+
+        quoteSearchQuery.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') {
+                executeLocalQuoteFinder();
+            }
+        });
+
+        function executeLocalQuoteFinder() {
+            const query = quoteSearchQuery.value.trim();
+            if (!activePaperId) {
+                showToast("Please upload and select a research paper first.", "error");
+                return;
+            }
+            if (!query) {
+                showToast("Please type a keyword query.", "info");
+                return;
+            }
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            quotesEmptyState.classList.add('hidden');
+            quoteCardsContainer.classList.add('hidden');
+            quotesLoader.classList.remove('hidden');
+
+            // Simulate parsing sentences locally
+            const rawContent = activePaper.content;
+            const sentences = rawContent.split(/[.!?]+\s+/);
+            const matches = [];
+
+            sentences.forEach((sentence, index) => {
+                if (sentence.toLowerCase().includes(query.toLowerCase())) {
+                    matches.push({
+                        id: `p_s_${index}`,
+                        sentence: sentence.trim(),
+                        paraIndex: index // Estimated mapping
+                    });
+                }
+            });
+
+            quotesLoader.classList.add('hidden');
+            
+            if (matches.length === 0) {
+                quotesEmptyState.classList.remove('hidden');
+                quotesEmptyState.innerHTML = `
+                    <i data-lucide="info" class="w-8 h-8 stroke-1 mb-2 text-slate-400"></i>
+                    <p class="font-bold">No Matches Found</p>
+                    <p class="text-[10px] mt-1">We couldn't locate sentences matching "${query}". Try another search term.</p>
+                `;
+                lucide.createIcons({ node: quotesEmptyState });
+                return;
+            }
+
+            // Save searched quotes in cache temporarily
+            quotesCache[activePaperId] = matches;
+            renderQuoteCards(matches, false);
+        }
+
+        extractAiQuotesBtn.addEventListener('click', async () => {
+            if (!activePaperId) {
+                showToast("Please upload and select a research paper first.", "error");
+                return;
+            }
+            const activeKey = getActiveApiKey();
+            if (!activeKey) {
+                showToast("Please enter your Gemini API key in the header.", "error");
+                return;
+            }
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            quotesEmptyState.classList.add('hidden');
+            quoteCardsContainer.classList.add('hidden');
+            quotesLoader.classList.remove('hidden');
+
+            try {
+                const quotePrompt = `Extract exactly 4 highly critical, influential, or mathematically rigorous verbatim quotes from the research paper text. 
+                For each quote, provide:
+                1. Verbatim quote.
+                2. Context/importance of the quote in 1 short sentence.
+                Format the final response as a strict JSON array with this structure:
+                [
+                  { "quote": "verbatim text of quote", "context": "importance of this quote" }
+                ]
+                Do not include extra explanations or markdown blocks like \`\`\`json. Return only raw parsable JSON.
+
+                Paper content:
+                ${activePaper.content}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: quotePrompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const responseData = await callGeminiAPI(payload, activeKey);
+                const rawJsonText = responseData.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+                const extractedQuotes = JSON.parse(rawJsonText);
+
+                quotesCache[activePaperId] = extractedQuotes;
+                renderQuoteCards(extractedQuotes, true);
+
+            } catch (err) {
+                showToast(`Quote Finder Error: ${err.message}`, 'error');
+                quotesEmptyState.classList.remove('hidden');
+                quotesLoader.classList.add('hidden');
+            }
+        });
+
+        function renderQuoteCards(quotes, isAiExtracted = false) {
+            quotesEmptyState.classList.add('hidden');
+            quotesLoader.classList.add('hidden');
+            quoteCardsContainer.classList.remove('hidden');
+            quoteCardsContainer.innerHTML = '';
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            // Injected header details
+            const headerInfo = document.createElement('div');
+            headerInfo.className = "text-[10px] text-slate-400 font-bold uppercase mb-2 flex justify-between items-center";
+            headerInfo.innerHTML = `
+                <span>${isAiExtracted ? 'AI-Extracted Core Quotes' : 'Matched Sentences'} (${quotes.length})</span>
+                <span class="text-red-600 font-extrabold cursor-pointer hover:underline" onclick="clearQuotesSearch()">Clear search</span>
+            `;
+            quoteCardsContainer.appendChild(headerInfo);
+
+            quotes.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = "p-3 border border-slate-200 rounded-xl bg-slate-50 hover:bg-red-50/10 hover:border-red-400 transition-all cursor-pointer group";
+                
+                // Attempt to link clicking quote to scroll reader direct focus
+                card.onclick = () => scrollToQuoteText(isAiExtracted ? item.quote : item.sentence);
+
+                const quoteText = isAiExtracted ? item.quote : item.sentence;
+                const description = isAiExtracted ? item.context : `Sentence Match #${index + 1} located inside paper.`;
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <i data-lucide="quote" class="w-4 h-4 text-red-500 shrink-0 mt-0.5 opacity-60"></i>
+                        <div class="space-y-1">
+                            <p class="text-xs italic text-slate-800 font-medium font-sans leading-relaxed group-hover:text-red-950">"${quoteText}"</p>
+                            <p class="text-[10px] text-slate-400 font-bold font-sans">${description}</p>
+                        </div>
+                    </div>
+                `;
+                quoteCardsContainer.appendChild(card);
+                lucide.createIcons({ node: card });
+            });
+        }
+
+        function clearQuotesSearch() {
+            quoteSearchQuery.value = '';
+            if (activePaperId) {
+                delete quotesCache[activePaperId];
+            }
+            renderQuotesTab();
+        }
+
+        function renderQuotesTab() {
+            quotesLoader.classList.add('hidden');
+            
+            if (!activePaperId) {
+                quotesEmptyState.classList.remove('hidden');
+                quoteCardsContainer.classList.add('hidden');
+                return;
+            }
+
+            if (quotesCache[activePaperId]) {
+                const isAi = quotesCache[activePaperId].length > 0 && 'context' in quotesCache[activePaperId][0];
+                renderQuoteCards(quotesCache[activePaperId], isAi);
+            } else {
+                quotesEmptyState.classList.remove('hidden');
+                quoteCardsContainer.classList.add('hidden');
+            }
+        }
+
+        // Search reader HTML, locate approximate text, and scroll smoothly to target paragraph
+        function scrollToQuoteText(textToFind) {
+            if (!textToFind) return;
+            const cleanText = textToFind.substring(0, 30).toLowerCase(); // Match first 30 chars
+            
+            const paragraphs = paperBodyContent.getElementsByClassName('paragraph-element');
+            for (let para of paragraphs) {
+                if (para.textContent.toLowerCase().includes(cleanText)) {
+                    para.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    // Briefly flash paragraph yellow to catch user attention
+                    para.classList.add('bg-yellow-100', 'transition-colors');
+                    setTimeout(() => para.classList.remove('bg-yellow-100'), 2000);
+                    showToast("Scrolled reader directly to source citation paragraph.", "success");
+                    break;
+                }
+            }
+        }
+
+
+        /* ==========================================================================
+           NEW MODULE: READING PROGRESS TRACKER
+           ========================================================================= */
+        function setupScrollTracker() {
+            viewerContent.addEventListener('scroll', () => {
+                if (!activePaperId) return;
+                
+                const clientHeight = viewerContent.clientHeight;
+                const scrollHeight = viewerContent.scrollHeight;
+                const scrollTop = viewerContent.scrollTop;
+                
+                // Prevent divide-by-zero error
+                const scrollableDistance = scrollHeight - clientHeight;
+                if (scrollableDistance <= 0) return;
+
+                let progressFraction = scrollTop / scrollableDistance;
+                let percent = Math.min(100, Math.round(progressFraction * 100));
+
+                updateReadingProgress(activePaperId, percent);
+            });
+        }
+
+        function updateReadingProgress(paperId, percentValue = null) {
+            if (!readingStats[paperId]) {
+                readingStats[paperId] = { percent: 0, completed: false };
+            }
+
+            const currentStat = readingStats[paperId];
+
+            if (percentValue !== null) {
+                // Ensure progress only increases or scales normally
+                currentStat.percent = Math.max(currentStat.percent, percentValue);
+                if (currentStat.percent >= 98) {
+                    currentStat.completed = true;
+                }
+            }
+
+            // Update Global/Viewer Toolbar Badges
+            readingProgressBar.style.width = `${currentStat.percent}%`;
+            readingProgressBadge.textContent = `${currentStat.percent}% Read`;
+            readingProgressBadge.classList.remove('hidden');
+
+            if (currentStat.completed) {
+                readingProgressBadge.className = "text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md flex items-center gap-0.5";
+                readingProgressBadge.innerHTML = `<i data-lucide="check" class="w-3 h-3"></i> Completed`;
+            } else {
+                readingProgressBadge.className = "text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded-md";
+            }
+            lucide.createIcons({ node: readingProgressBadge });
+
+            // If Progress Tab is currently rendered active, refresh dashboard metrics
+            if (activeTab === 'progress') {
+                renderProgressTab();
+            }
+        }
+
+        function renderProgressTab() {
+            if (!activePaperId) {
+                progressActiveDocName.textContent = "No Document Active";
+                progressPercentDisplay.textContent = "0%";
+                progressFillBar.style.width = "0%";
+                progressCharactersRead.textContent = "0/0 characters read";
+                progressTimeDisplay.textContent = "0 mins read time";
+                toggleCompletedBtn.classList.add('hidden');
+                renderProgressDashboard();
+                return;
+            }
+
+            const activePaper = papersList.find(p => p.id === activePaperId);
+            if (!activePaper) return;
+
+            const stat = readingStats[activePaperId] || { percent: 0, completed: false };
+
+            progressActiveDocName.textContent = activePaper.title;
+            progressPercentDisplay.textContent = `${stat.percent}%`;
+            progressFillBar.style.width = `${stat.percent}%`;
+
+            // Synthesize stats logic
+            const charactersCount = activePaper.content.length;
+            const readCharacters = Math.round((stat.percent / 100) * charactersCount);
+            progressCharactersRead.textContent = `${readCharacters.toLocaleString()} / ${charactersCount.toLocaleString()} characters read`;
+
+            // Estimates read times: average 1200 characters per minute
+            const estimatedReadTimeMins = Math.ceil(charactersCount / 1200);
+            progressTimeDisplay.textContent = `~ ${estimatedReadTimeMins} mins average read time`;
+
+            toggleCompletedBtn.classList.remove('hidden');
+            if (stat.completed) {
+                toggleCompletedBtn.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-500"></i> Mark Uncompleted`;
+                toggleCompletedBtn.className = "flex items-center gap-1 text-xs border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 rounded-lg px-3 py-1.5 text-emerald-800 font-bold transition-all";
+            } else {
+                toggleCompletedBtn.innerHTML = `<i data-lucide="square" class="w-4 h-4 text-slate-400"></i> Mark as Completed`;
+                toggleCompletedBtn.className = "flex items-center gap-1 text-xs border border-slate-200 hover:border-slate-300 rounded-lg px-3 py-1.5 text-slate-600 font-bold transition-all";
+            }
+            lucide.createIcons({ node: toggleCompletedBtn });
+
+            renderProgressDashboard();
+        }
+
+        function renderProgressDashboard() {
+            progressDashboardList.innerHTML = '';
+            
+            if (papersList.length === 0) {
+                progressDashboardList.innerHTML = `
+                    <div class="text-center p-6 text-xs text-slate-400 flex flex-col items-center justify-center">
+                        <i data-lucide="calendar" class="w-8 h-8 stroke-1 mb-2"></i>
+                        <p>No document tracking history located.</p>
+                    </div>
+                `;
+                lucide.createIcons({ node: progressDashboardList });
+                return;
+            }
+
+            papersList.forEach(paper => {
+                const stat = readingStats[paper.id] || { percent: 0, completed: false };
+                const dashboardNode = document.createElement('div');
+                dashboardNode.className = `p-3 border rounded-xl flex items-center justify-between transition-all cursor-pointer ${
+                    paper.id === activePaperId ? 'bg-red-50/5 border-red-200' : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                }`;
+                
+                dashboardNode.onclick = () => selectPaper(paper.id);
+
+                dashboardNode.innerHTML = `
+                    <div class="min-w-0 pr-2">
+                        <p class="text-xs font-bold text-slate-700 truncate">${paper.title}</p>
+                        <p class="text-[9px] text-slate-400 uppercase font-semibold mt-0.5">Size: ${paper.size}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs font-black text-slate-600">${stat.percent}%</span>
+                        ${stat.completed ? 
+                            `<span class="bg-emerald-100 text-emerald-800 p-0.5 rounded-full" title="Completed"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>` : 
+                            `<span class="bg-slate-200 text-slate-400 p-0.5 rounded-full" title="Reading"><i data-lucide="clock" class="w-3.5 h-3.5"></i></span>`
+                        }
+                    </div>
+                `;
+                progressDashboardList.appendChild(dashboardNode);
+                lucide.createIcons({ node: dashboardNode });
+            });
+        }
+
+        toggleCompletedBtn.addEventListener('click', () => {
+            if (!activePaperId) return;
+            const stat = readingStats[activePaperId];
+            if (!stat) return;
+
+            stat.completed = !stat.completed;
+            if (stat.completed) {
+                stat.percent = 100;
+                showToast("Marked active paper as read and fully completed!", "success");
+            } else {
+                stat.percent = 0;
+                viewerContent.scrollTop = 0;
+                showToast("Reset reading completion stats.", "info");
+            }
+            updateReadingProgress(activePaperId);
+        });
+
+        scrollResetBtn.addEventListener('click', () => {
+            if (!activePaperId) return;
+            viewerContent.scrollTop = 0;
+            const stat = readingStats[activePaperId];
+            if (stat) {
+                stat.percent = 0;
+                stat.completed = false;
+            }
+            updateReadingProgress(activePaperId);
+            showToast("Scroll viewport reset to zero.", "info");
+        });
+    </script>
+</body>
+</html>
